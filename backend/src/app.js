@@ -1,6 +1,7 @@
-
 const express = require("express");
 const cors = require("cors");
+
+const incidentRoutes = require("./routes/incidentRoutes");
 
 const notFound = require("./middleware/notFound");
 const errorHandler = require("./middleware/errorHandler");
@@ -18,7 +19,8 @@ app.get("/health", (req, res) => {
     });
 });
 
-// API routes will be registered here later
+// Incident API routes
+app.use("/api/incidents", incidentRoutes);
 
 // 404 middleware
 app.use(notFound);
