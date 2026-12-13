@@ -44,6 +44,19 @@ const getIncidents = async (req, res, next) => {
         // Build the MongoDB filter
         const filter = {};
 
+        // Validate query parameter types:
+        // Repeated params (e.g. ?search=a&search=b) parse as arrays and
+        // bracket syntax (?search[x]=a) as objects. Both would crash
+        // .trim() below with a TypeError, so reject them as bad input.
+        if (
+            (search !== undefined && typeof search !== "string") ||
+            (service !== undefined && typeof service !== "string")
+        ) {
+            return res.status(400).json({
+                message: "Search and service filters must be single text values."
+            });
+        }
+
         // Filter by status
         if (status) {
             const allowedStatuses = ["open", "investigating", "resolved"];
@@ -71,9 +84,13 @@ const getIncidents = async (req, res, next) => {
         }
 
         // Filter by service (case-insensitive exact match)
+        // Escape regex metacharacters so names like "auth+" or "api.v2"
+        // are matched literally, same as the search filter below.
         if (service && service.trim()) {
+            const escapedService = service.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
             filter.service = {
-                $regex: `^${service.trim()}$`,
+                $regex: `^${escapedService}$`,
                 $options: "i"
             };
         }
@@ -181,11 +198,22 @@ const updateIncident = async (req, res, next) => {
             });
         }
 
+        // Single atomic update: apply whitelisted fields and append the
+        // audit entry in one operation, so concurrent updates cannot
+        // lose activity entries or fail with a VersionError after the
+        // field update has already been persisted.
         const incident = await Incident.findByIdAndUpdate(
             req.params.id,
-            updates,
             {
-                new: true,
+                $set: updates,
+                $push: {
+                    activityLog: {
+                        action: "Incident details updated"
+                    }
+                }
+            },
+            {
+                returnDocument: "after",
                 runValidators: true
             }
         );
@@ -196,13 +224,6 @@ const updateIncident = async (req, res, next) => {
                 message: "Incident not found."
             });
         }
-
-        // Record activity
-        incident.activityLog.push({
-            action: "Incident details updated"
-        });
-
-        await incident.save();
 
         res.status(200).json(incident);
 
@@ -239,7 +260,7 @@ const updateIncidentStatus = async (req, res, next) => {
                 }
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true
             }
         );
