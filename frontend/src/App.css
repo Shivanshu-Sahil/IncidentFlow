@@ -125,6 +125,7 @@ h1, h2, h3 { font-family: "Manrope", sans-serif; }
   font-size: 12px;
 }
 .filter-bar select { min-width: 132px; padding: 0 10px; }
+.service-filter-input { width: 155px; padding: 0 11px; }
 .filter-bar input:focus, .filter-bar select:focus,
 .incident-form input:focus, .incident-form select:focus, .incident-form textarea:focus {
   border-color: #818cf8;
@@ -277,7 +278,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .stat-value { font-size: 23px; }
   .incident-section { padding: 15px; }
   .section-heading { align-items: flex-start; gap: 10px; }
-  .filter-bar select { flex: 1; min-width: 0; }
+  .filter-bar select, .service-filter-input { flex: 1; min-width: 0; }
   .form-row { grid-template-columns: 1fr; }
   .modal-card { padding: 19px; }
 }

@@ -62,7 +62,9 @@ function IncidentForm({ editingIncident, onSubmit, onCancel, saving }) {
       {error && <div className="form-error" role="alert">{error}</div>}
 
       <label>
-        Incident title <span className="required">*</span>
+        <span>
+          Title <span className="required">*</span>
+        </span>
         <input
           name="title"
           value={form.title}
@@ -74,7 +76,9 @@ function IncidentForm({ editingIncident, onSubmit, onCancel, saving }) {
       </label>
 
       <label>
-        Description <span className="required">*</span>
+        <span>
+          Description <span className="required">*</span>
+        </span>
         <textarea
           name="description"
           value={form.description}

@@ -5,6 +5,9 @@ import Login from "./pages/Login";
 import { useCallback, useEffect, useRef, useState } from "react";
 import StatsBar from "./components/StatsBar";
 import IncidentForm from "./components/IncidentForm";
+import IncidentTable from "./components/IncidentTable";
+import TimelineModal from "./components/TimelineModal";
+import { capitalize } from "./utils/formatters";
 import {
   createIncident,
   deleteIncident,
@@ -23,14 +26,6 @@ const initialStats = {
 
 const statuses = ["open", "investigating", "resolved"];
 
-function formatDate(value) {
-  if (!value) return "Unknown date";
-  return new Date(value).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
 function Dashboard() {
   const { user, logout } = useAuth();
   const [incidents, setIncidents] = useState([]);
@@ -39,6 +34,7 @@ function Dashboard() {
     search: "",
     status: "",
     severity: "",
+    service: "",
     sort: "newest",
   });
   const [loading, setLoading] = useState(true);
@@ -58,9 +54,10 @@ function Dashboard() {
 
     try {
         const params = {
-            search: filters.search || undefined,
+            search: filters.search.trim() || undefined,
             status: filters.status || undefined,
             severity: filters.severity || undefined,
+            service: filters.service.trim() || undefined,
             sort: filters.sort || undefined,
         };
 
@@ -97,12 +94,13 @@ function Dashboard() {
 }, [filters]);
 
   useEffect(() => {
+    const delay = filters.search || filters.service ? 300 : 0;
     const timer = setTimeout(() => {
       loadDashboard();
-    }, filters.search ? 300 : 0);
+    }, delay);
 
     return () => clearTimeout(timer);
-  }, [loadDashboard, filters.search]);
+  }, [loadDashboard, filters.search, filters.service]);
 
   // Invalidate pending requests when the component unmounts.
   useEffect(() => {
@@ -179,12 +177,6 @@ function Dashboard() {
     }
   };
 
-  const timelineEntries = selectedIncident?.activityLog
-    ? [...selectedIncident.activityLog].sort(
-        (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
-      )
-    : [];
-
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -215,10 +207,9 @@ function Dashboard() {
       <main className="main-content">
         <section className="page-heading">
           <div>
-            <p className="eyebrow">OPERATIONS / OVERVIEW</p>
-            <h1>Incident dashboard</h1>
+            <p className="page-title"> <h4>OVERVIEW</h4></p>
             <p className="page-subtitle">
-              Monitor, manage, and resolve service incidents.
+              <h2>Monitor, manage, and resolve service incidents.</h2>
             </p>
           </div>
         </section>
@@ -229,7 +220,7 @@ function Dashboard() {
           <div className="section-heading">
             <div>
               <h2>All incidents</h2>
-              <p>Track and manage reported issues across your services.</p>
+              <p><h3>Track and manage reported issues across your services.</h3></p>
             </div>
             <span className="result-count">{incidents.length} shown</span>
           </div>
@@ -249,7 +240,7 @@ function Dashboard() {
             <select name="status" value={filters.status} onChange={handleFilterChange} aria-label="Filter by status">
               <option value="">All statuses</option>
               {statuses.map((status) => (
-                <option value={status} key={status}>{statusLabel(status)}</option>
+                <option value={status} key={status}>{capitalize(status)}</option>
               ))}
             </select>
 
@@ -260,6 +251,15 @@ function Dashboard() {
               ))}
             </select>
 
+            <input
+              className="service-filter-input"
+              name="service"
+              value={filters.service}
+              onChange={handleFilterChange}
+              placeholder="Service (e.g. Redis)"
+              aria-label="Filter by service"
+            />
+
             <select name="sort" value={filters.sort} onChange={handleFilterChange} aria-label="Sort incidents">
               <option value="newest">Newest first</option>
               <option value="oldest">Oldest first</option>
@@ -268,65 +268,15 @@ function Dashboard() {
 
           {pageError && <div className="page-error" role="alert">{pageError}</div>}
 
-          <div className="table-wrap">
-            {loading ? (
-              <div className="state-message">Loading incidents...</div>
-            ) : incidents.length === 0 ? (
-              <div className="state-message">
-                <strong>No incidents found</strong>
-                <span>Try changing your filters or create a new incident.</span>
-              </div>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Incident</th>
-                    <th>Severity</th>
-                    <th>Status</th>
-                    <th>Owner</th>
-                    <th>Created</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {incidents.map((incident) => (
-                    <tr key={incident._id}>
-                      <td>
-                        <div className="incident-title">{incident.title}</div>
-                        <span className="service-badge">{incident.service || "General"}</span>
-                      </td>
-                      <td>
-                        <span className={`badge severity-${incident.severity}`}>
-                          {capitalize(incident.severity)}
-                        </span>
-                      </td>
-                      <td>
-                        <select
-                          className={`status-select status-${incident.status}`}
-                          value={incident.status}
-                          onChange={(event) => handleStatusChange(incident, event.target.value)}
-                          aria-label={`Change status for ${incident.title}`}
-                        >
-                          {statuses.map((status) => (
-                            <option value={status} key={status}>{statusLabel(status)}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>{incident.owner || "Unassigned"}</td>
-                      <td className="date-cell">{formatDate(incident.createdAt)}</td>
-                      <td>
-                        <div className="row-actions">
-                          <button className="text-button" onClick={() => setSelectedIncident(incident)}>Timeline</button>
-                          <button className="text-button" onClick={() => openEditForm(incident)}>Edit</button>
-                          <button className="text-button danger-text" onClick={() => handleDelete(incident)}>Delete</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+          <IncidentTable
+            incidents={incidents}
+            loading={loading}
+            statuses={statuses}
+            onStatusChange={handleStatusChange}
+            onSelectTimeline={setSelectedIncident}
+            onEdit={openEditForm}
+            onDelete={handleDelete}
+          />
         </section>
       </main>
 
@@ -337,8 +287,8 @@ function Dashboard() {
           <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="form-title">
             <div className="modal-heading">
               <div>
-                <p className="eyebrow">INCIDENT MANAGEMENT</p>
-                <h2 id="form-title">{editingIncident ? "Edit incident" : "Create incident"}</h2>
+                <p className="page-title"><h4>INCIDENT MANAGEMENT</h4></p>
+                <h2 id="form-title">{editingIncident ? "Edit Incident" : "Create Incident"}</h2>
               </div>
               <button className="icon-button" onClick={closeForm} aria-label="Close">×</button>
             </div>
@@ -353,51 +303,12 @@ function Dashboard() {
         </div>
       )}
 
-      {selectedIncident && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setSelectedIncident(null);
-        }}>
-          <section className="modal-card timeline-modal" role="dialog" aria-modal="true" aria-labelledby="timeline-title">
-            <div className="modal-heading">
-              <div>
-                <p className="eyebrow">INCIDENT ACTIVITY</p>
-                <h2 id="timeline-title">Incident timeline</h2>
-              </div>
-              <button className="icon-button" onClick={() => setSelectedIncident(null)} aria-label="Close">×</button>
-            </div>
-
-            <h3 className="timeline-incident-title">{selectedIncident.title}</h3>
-            <p className="timeline-description">{selectedIncident.description}</p>
-
-            <h3 className="timeline-label">Activity history</h3>
-            {timelineEntries.length === 0 ? (
-              <p className="muted-text">No activity has been recorded yet.</p>
-            ) : (
-              <ol className="timeline-list">
-                {timelineEntries.map((entry) => (
-                  <li key={entry._id || `${entry.action}-${entry.timestamp}`}>
-                    <span className="timeline-dot" />
-                    <div>
-                      <strong>{entry.action}</strong>
-                      <time>{formatDate(entry.timestamp)}</time>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </div>
-      )}
+      <TimelineModal
+        incident={selectedIncident}
+        onClose={() => setSelectedIncident(null)}
+      />
     </div>
   );
-}
-
-function capitalize(value = "") {
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function statusLabel(value = "") {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function App() {
