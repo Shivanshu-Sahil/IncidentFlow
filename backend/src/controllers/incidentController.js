@@ -1,5 +1,16 @@
 const Incident = require("../models/Incident");
 
+const escapeRegex = (value) =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const normalizeOptionalField = (value, defaultValue) => {
+    if (typeof value === "string" && !value.trim()) {
+        return defaultValue;
+    }
+
+    return value;
+};
+
 // @desc    Create a new incident
 // @route   POST /api/incidents
 // @access  Private (JWT)
@@ -11,8 +22,8 @@ const createIncident = async (req, res, next) => {
             title,
             description,
             severity,
-            owner,
-            service,
+            owner: normalizeOptionalField(owner, undefined),
+            service: normalizeOptionalField(service, undefined),
             activityLog: [
                 {
                     action: "Incident created"
@@ -83,21 +94,21 @@ const getIncidents = async (req, res, next) => {
             filter.severity = severity;
         }
 
-        // Filter by service (case-insensitive exact match)
+        // Filter by service (case-insensitive substring match)
         // Escape regex metacharacters so names like "auth+" or "api.v2"
         // are matched literally, same as the search filter below.
         if (service && service.trim()) {
-            const escapedService = service.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const escapedService = escapeRegex(service.trim());
 
             filter.service = {
-                $regex: `^${escapedService}$`,
+                $regex: escapedService,
                 $options: "i"
             };
         }
 
         // Search by title or description
         if (search && search.trim()) {
-            const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const escapedSearch = escapeRegex(search.trim());
 
             filter.$or = [
                 { title: { $regex: escapedSearch, $options: "i" } },
@@ -129,44 +140,50 @@ const getIncidents = async (req, res, next) => {
     }
 };
 
+const mapFacetCounts = (rows = [], keys) => {
+    const counts = Object.fromEntries(keys.map((key) => [key, 0]));
+
+    for (const row of rows) {
+        if (Object.prototype.hasOwnProperty.call(counts, row._id)) {
+            counts[row._id] = row.count;
+        }
+    }
+
+    return counts;
+};
+
 // @desc    Get incident dashboard statistics
 // @route   GET /api/incidents/stats
 // @access  Private (JWT)
 const getIncidentStats = async (req, res, next) => {
     try {
-        const [
-            total,
-            open,
-            investigating,
-            resolved,
-            low,
-            medium,
-            high,
-            critical
-        ] = await Promise.all([
-            Incident.countDocuments(),
-            Incident.countDocuments({ status: "open" }),
-            Incident.countDocuments({ status: "investigating" }),
-            Incident.countDocuments({ status: "resolved" }),
-            Incident.countDocuments({ severity: "low" }),
-            Incident.countDocuments({ severity: "medium" }),
-            Incident.countDocuments({ severity: "high" }),
-            Incident.countDocuments({ severity: "critical" })
+        const [stats] = await Incident.aggregate([
+            {
+                $facet: {
+                    total: [{ $count: "count" }],
+                    byStatus: [{ $group: { _id: "$status", count: { $sum: 1 } } }],
+                    bySeverity: [{ $group: { _id: "$severity", count: { $sum: 1 } } }]
+                }
+            }
+        ]);
+
+        const total = stats?.total?.[0]?.count || 0;
+        const statusBreakdown = mapFacetCounts(stats?.byStatus, [
+            "open",
+            "investigating",
+            "resolved"
+        ]);
+        const severityBreakdown = mapFacetCounts(stats?.bySeverity, [
+            "low",
+            "medium",
+            "high",
+            "critical"
         ]);
 
         res.status(200).json({
             total,
-            statusBreakdown: {
-                open,
-                investigating,
-                resolved
-            },
-            severityBreakdown: {
-                low,
-                medium,
-                high,
-                critical
-            }
+            statusBreakdown,
+            severityBreakdown
         });
 
     } catch (error) {
@@ -188,8 +205,8 @@ const updateIncident = async (req, res, next) => {
         if (title !== undefined) updates.title = title;
         if (description !== undefined) updates.description = description;
         if (severity !== undefined) updates.severity = severity;
-        if (owner !== undefined) updates.owner = owner;
-        if (service !== undefined) updates.service = service;
+        if (owner !== undefined) updates.owner = normalizeOptionalField(owner, "Unassigned");
+        if (service !== undefined) updates.service = normalizeOptionalField(service, "General");
 
         // Prevent empty update requests
         if (Object.keys(updates).length === 0) {
@@ -252,7 +269,7 @@ const updateIncidentStatus = async (req, res, next) => {
         const incident = await Incident.findByIdAndUpdate(
             req.params.id,
             {
-                status,
+                $set: { status },
                 $push: {
                     activityLog: {
                         action: `Status changed to ${status}`

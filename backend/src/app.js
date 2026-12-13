@@ -12,6 +12,9 @@ const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
 
+// Trust the first proxy hop (e.g., Render) so rate limiting uses client IP.
+app.set("trust proxy", 1);
+
 // Security headers
 app.use(helmet());
 

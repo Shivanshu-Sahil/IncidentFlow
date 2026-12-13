@@ -58,7 +58,10 @@ const login = async (req, res, next) => {
         const token = jwt.sign(
             { email: adminEmail },
             process.env.JWT_SECRET,
-            { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
+            {
+                algorithm: "HS256",
+                expiresIn: process.env.JWT_EXPIRES_IN || "1d"
+            }
         );
 
         res.status(200).json({

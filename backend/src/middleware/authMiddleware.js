@@ -20,8 +20,29 @@ const authenticateToken = (req, res, next) => {
             });
         }
 
-        // Verify token signature and expiration.
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const jwtSecret = process.env.JWT_SECRET;
+        const adminEmail = process.env.ADMIN_EMAIL;
+
+        if (!jwtSecret || !adminEmail) {
+            return res.status(500).json({
+                message: "Authentication is not configured."
+            });
+        }
+
+        // Verify token signature, algorithm, and expiration.
+        const decoded = jwt.verify(token, jwtSecret, {
+            algorithms: ["HS256"]
+        });
+
+        // Verify the token belongs to the configured administrator.
+        if (
+            typeof decoded?.email !== "string" ||
+            decoded.email.trim().toLowerCase() !== adminEmail.trim().toLowerCase()
+        ) {
+            return res.status(401).json({
+                message: "Invalid authentication token."
+            });
+        }
 
         // Attach authenticated user information to the request.
         req.user = {
