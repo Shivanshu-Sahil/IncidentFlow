@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const request = require("supertest");
 const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
 const dotenv = require("dotenv");
 
 dotenv.config({ quiet: true });
@@ -12,7 +13,7 @@ let authToken;
 
 beforeAll(async () => {
     // Verify required environment variables
-    if (!process.env.MONGODB_URI || !process.env.JWT_SECRET) {
+    if (!process.env.MONGODB_URI || !process.env.JWT_SECRET || !process.env.ADMIN_EMAIL) {
         throw new Error("Required test environment variables are missing.");
     }
 
@@ -26,11 +27,14 @@ beforeAll(async () => {
         throw new Error("Refusing to run tests against a non-test database.");
     }
 
+    // Ensure a clean test database even if a prior run exited early
+    await mongoose.connection.dropDatabase();
+
     // Generate a valid JWT for protected routes
     authToken = jwt.sign(
         { email: process.env.ADMIN_EMAIL },
         process.env.JWT_SECRET,
-        { expiresIn: "1h" }
+        { algorithm: "HS256", expiresIn: "1h" }
     );
 });
 
@@ -128,7 +132,8 @@ describe("IncidentFlow API Tests", () => {
         .query({
             search: "redis",
             status: "open",
-            severity: "medium"
+            severity: "medium",
+            service: "red"
         })
         .set("Authorization", `Bearer ${authToken}`);
 
@@ -263,6 +268,109 @@ describe("IncidentFlow API Tests", () => {
             .set("Authorization", `Bearer ${authToken}`);
 
         expect(response.statusCode).toBe(400);
+    });
+
+    // 16. Blank owner/service normalization
+    test("POST and PUT /api/incidents should normalize blank owner and service to defaults", async () => {
+        const createRes = await request(app)
+            .post("/api/incidents")
+            .set("Authorization", `Bearer ${authToken}`)
+            .send({
+                title: "Blank defaults test",
+                description: "Testing blank owner and service normalization",
+                owner: "   ",
+                service: ""
+            });
+
+        expect(createRes.statusCode).toBe(201);
+        expect(createRes.body.owner).toBe("Unassigned");
+        expect(createRes.body.service).toBe("General");
+
+        const createdId = createRes.body._id;
+
+        const updateRes = await request(app)
+            .put(`/api/incidents/${createdId}`)
+            .set("Authorization", `Bearer ${authToken}`)
+            .send({
+                owner: "",
+                service: "  "
+            });
+
+        expect(updateRes.statusCode).toBe(200);
+        expect(updateRes.body.owner).toBe("Unassigned");
+        expect(updateRes.body.service).toBe("General");
+
+        await request(app)
+            .delete(`/api/incidents/${createdId}`)
+            .set("Authorization", `Bearer ${authToken}`);
+    });
+
+});
+
+describe("IncidentFlow Auth Tests", () => {
+
+    let originalAdminEmail;
+    let originalAdminPasswordHash;
+
+    beforeAll(() => {
+        originalAdminEmail = process.env.ADMIN_EMAIL;
+        originalAdminPasswordHash = process.env.ADMIN_PASSWORD_HASH;
+        process.env.ADMIN_EMAIL = "test-admin@example.com";
+        process.env.ADMIN_PASSWORD_HASH = bcrypt.hashSync("TestPass123!", 4);
+    });
+
+    afterAll(() => {
+        process.env.ADMIN_EMAIL = originalAdminEmail;
+        process.env.ADMIN_PASSWORD_HASH = originalAdminPasswordHash;
+    });
+
+    test("GET /api/incidents without token should return 401", async () => {
+        const response = await request(app).get("/api/incidents");
+
+        expect(response.statusCode).toBe(401);
+    });
+
+    test("GET /api/incidents with token for non-admin email should return 401", async () => {
+        const otherToken = jwt.sign(
+            { email: "someone-else@example.com" },
+            process.env.JWT_SECRET,
+            { algorithm: "HS256", expiresIn: "1h" }
+        );
+
+        const response = await request(app)
+            .get("/api/incidents")
+            .set("Authorization", `Bearer ${otherToken}`);
+
+        expect(response.statusCode).toBe(401);
+    });
+
+    test("POST /api/auth/login should reject invalid password with 401", async () => {
+        const response = await request(app)
+            .post("/api/auth/login")
+            .send({
+                email: "test-admin@example.com",
+                password: "WrongPassword!"
+            });
+
+        expect(response.statusCode).toBe(401);
+    });
+
+    test("POST /api/auth/login should return token for valid credentials", async () => {
+        const loginRes = await request(app)
+            .post("/api/auth/login")
+            .send({
+                email: "test-admin@example.com",
+                password: "TestPass123!"
+            });
+
+        expect(loginRes.statusCode).toBe(200);
+        expect(typeof loginRes.body.token).toBe("string");
+
+        const protectedRes = await request(app)
+            .get("/api/incidents")
+            .set("Authorization", `Bearer ${loginRes.body.token}`);
+
+        expect(protectedRes.statusCode).toBe(200);
     });
 
 });
