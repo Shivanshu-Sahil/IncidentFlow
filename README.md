@@ -1,103 +1,345 @@
-# IncidentFlow — DevOps Incident & Deployment Tracker
+# IncidentFlow
 
-A lightweight, full-stack MERN (MongoDB, Express.js, React, Node.js) incident management platform designed to help engineering teams record service disruptions, track severity and ownership, transition lifecycle states, and audit every change through an automated activity timeline.
+A MERN-based incident management application for tracking, managing, and monitoring service incidents through a centralized dashboard.
 
----
+IncidentFlow provides a structured way to record incidents, track their severity and resolution status, maintain activity history, and monitor incident statistics through a single-admin dashboard.
 
-## Core Features
+## Features
 
-- **Incident Lifecycle Management (CRUD):** Create, view, edit, and delete service incidents with strict server-side schema validation.
-- **Dedicated Status Transitions:** Update incident states (`open` $\rightarrow$ `investigating` $\rightarrow$ `resolved`) via an atomic `PATCH` endpoint.
-- **Automated Audit Trail (`activityLog`):** Every creation, detail update, and status transition is automatically recorded as an embedded subdocument with timestamps.
-- **Real-Time Dashboard Metrics:** Dedicated aggregation endpoint (`GET /api/incidents/stats`) reporting total, open, investigating, resolved, and critical counts independently of active table filters.
-- **Multi-Criteria Search & Filtering:** Server-side filtering by `status`, `severity`, `service`, and regex-escaped case-insensitive `search` across `title` and `description`, plus `newest`/`oldest` sorting.
-- **Centralized Error Handling:** Consistent JSON responses distinguishing client errors (`400 Bad Request` on validation/ObjectId cast failures, `404 Not Found`) from server failures (`500`).
+### Incident Management
+- Create, view, update, and delete incidents.
+- Track incident severity: Low, Medium, High, and Critical.
+- Manage incident lifecycle statuses: Open, Investigating, and Resolved.
+- Record incident ownership and associated services.
+- Maintain an activity log for incident creation and updates.
 
----
+### Dashboard & Monitoring
+- View total incident counts.
+- Monitor incidents by status and severity.
+- Search incidents by title and description.
+- Filter incidents by status, severity, and service.
+- Sort incidents by creation order.
+
+### Authentication & Security
+- Single-administrator authentication using JWT.
+- Password verification using bcrypt.
+- Protected incident management APIs.
+- Automatic logout when an authenticated request receives an unauthorized response.
+- Login rate limiting to reduce repeated login attempts.
+- Helmet security headers.
+- CORS origin restrictions.
+- Request body size limits and centralized error handling.
 
 ## Tech Stack
 
-- **Frontend:** React (Vite), Axios, Custom CSS
-- **Backend:** Node.js, Express.js, Mongoose
-- **Database:** MongoDB
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, Vite 8, JavaScript, CSS |
+| Backend | Node.js, Express 5 |
+| Database | MongoDB Atlas, Mongoose |
+| Authentication | JSON Web Tokens (JWT), bcrypt |
+| HTTP Client | Axios |
+| API Testing | Jest, Supertest |
+| Security | Helmet, CORS, express-rate-limit |
 
----
+## Architecture
+
+IncidentFlow follows a client-server architecture.
+
+```text
+              Administrator
+                    |
+                    v
+          React Frontend (Vite)
+                    |
+                    | Axios HTTP Requests
+                    | JWT Authorization Header
+                    v
+             Express REST API
+                    |
+          +---------+---------+
+          |                   |
+          v                   v
+    Authentication      Incident Management
+       Middleware           Controllers
+          |                   |
+          +---------+---------+
+                    |
+                    v
+              Mongoose ODM
+                    |
+                    v
+                MongoDB
+```
+
+### Request Flow
+
+1. The administrator logs in through the React frontend.
+2. The backend validates credentials and issues a JWT.
+3. The frontend keeps the token in application memory.
+4. Axios attaches the token to protected API requests.
+5. Authentication middleware verifies the token.
+6. Controllers execute the requested operation using Mongoose.
+7. MongoDB stores and retrieves incident records.
+8. The API returns the result to the frontend.
 
 ## Project Structure
 
 ```text
 incidentflow/
+│
 ├── backend/
 │   ├── src/
 │   │   ├── config/
-│   │   │   └── db.js                 # MongoDB connection handler
+│   │   │   └── db.js
+│   │   │
 │   │   ├── controllers/
-│   │   │   └── incidentController.js # Business logic, filtering, stats & audit logging
+│   │   │   ├── authController.js
+│   │   │   └── incidentController.js
+│   │   │
 │   │   ├── middleware/
-│   │   │   ├── errorHandler.js       # Centralized Mongoose & HTTP error formatter
-│   │   │   └── notFound.js           # JSON 404 handler for unmatched routes
+│   │   │   ├── authMiddleware.js
+│   │   │   ├── errorHandler.js
+│   │   │   └── notFound.js
+│   │   │
 │   │   ├── models/
-│   │   │   └── Incident.js           # Incident schema & embedded activitySchema
+│   │   │   └── Incident.js
+│   │   │
 │   │   ├── routes/
-│   │   │   └── incidentRoutes.js     # REST route definitions
-│   │   ├── app.js                    # Express middleware & route registration
-│   │   └── server.js                 # DB-first server bootstrap
+│   │   │   ├── authRoutes.js
+│   │   │   └── incidentRoutes.js
+│   │   │
+│   │   ├── app.js
+│   │   └── server.js
+│   │
+│   ├── tests/
+│   │   └── incidents.api.test.js
+│   │
 │   ├── .env.example
 │   └── package.json
+│
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── IncidentForm.jsx      # Reusable create/edit modal form
-│   │   │   └── StatsBar.jsx          # Dashboard KPI summary cards
+│   │   │   ├── IncidentForm.jsx
+│   │   │   ├── ProtectedRoute.jsx
+│   │   │   └── StatsBar.jsx
+│   │   │
+│   │   ├── context/
+│   │   │   └── AuthContext.jsx
+│   │   │
+│   │   ├── pages/
+│   │   │   ├── Login.jsx
+│   │   │   └── Login.css
+│   │   │
 │   │   ├── services/
-│   │   │   └── api.js                # Centralized Axios client
-│   │   ├── App.jsx                   # Main dashboard, debounced search & timeline modal
-│   │   └── App.css
+│   │   │   └── api.js
+│   │   │
+│   │   ├── App.jsx
+│   │   ├── App.css
+│   │   ├── index.css
+│   │   └── main.jsx
+│   │
 │   ├── .env.example
 │   └── package.json
+│
+├── .gitignore
 └── README.md
 ```
 
----
-
-## REST API Reference
-
-Base URL: `http://localhost:5000/api`
-
-| Method | Endpoint | Description | Success Code |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Service health check (`http://localhost:5000/health`) | `200 OK` |
-| `POST` | `/api/incidents` | Create a new incident & log initial activity | `201 Created` |
-| `GET` | `/api/incidents` | List incidents (`?search=&status=&severity=&service=&sort=`) | `200 OK` |
-| `GET` | `/api/incidents/stats` | Get counts grouped by status and severity | `200 OK` |
-| `PUT` | `/api/incidents/:id` | Update whitelisted incident fields & append audit entry | `200 OK` |
-| `PATCH` | `/api/incidents/:id/status` | Transition status (`open`, `investigating`, `resolved`) | `200 OK` |
-| `DELETE` | `/api/incidents/:id` | Delete an incident by ObjectId | `200 OK` |
-
----
-
-## Local Setup & Installation
+## Getting Started
 
 ### Prerequisites
-- Node.js (v18+)
-- MongoDB (Local instance or MongoDB Atlas URI)
 
-### 1. Backend Setup
+- Node.js 20.19+ or 22.12+
+- npm
+- MongoDB Atlas account or a local MongoDB instance
+- Git
+
+### 1. Clone the Repository
+
+```bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd incidentflow
+```
+
+### 2. Backend Setup
+
 ```bash
 cd backend
 npm install
-cp .env.example .env
-# Update MONGODB_URI in backend/.env
+```
+
+Create a `.env` file inside the backend directory using `.env.example` as a reference.
+
+Configure the following environment variables:
+
+```env
+PORT=5000
+NODE_ENV=development
+
+MONGODB_URI=your_mongodb_connection_string
+
+JWT_SECRET=your_secure_random_secret
+JWT_EXPIRES_IN=1d
+
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD_HASH=your_bcrypt_password_hash
+
+FRONTEND_URL=http://localhost:5173
+```
+
+**Important:**
+- Generate a secure JWT secret for your environment.
+- Store a bcrypt hash of the administrator password in `ADMIN_PASSWORD_HASH`.
+- Never commit your actual `.env` file or credentials to GitHub.
+- Use the same MongoDB database configuration expected by your application.
+
+Start the backend:
+
+```bash
 npm run dev
 ```
 
-### 2. Frontend Setup
+The backend will connect to MongoDB before starting the Express server.
+
+Default local backend address:
+
+```text
+http://localhost:5000
+```
+
+Health check:
+
+```text
+GET http://localhost:5000/health
+```
+
+### 3. Frontend Setup
+
+Open another terminal:
+
 ```bash
 cd frontend
 npm install
-cp .env.example .env
-# Ensure VITE_API_BASE_URL=http://localhost:5000/api in frontend/.env
+```
+
+Create a `.env` file using `.env.example`.
+
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+Start the frontend:
+
+```bash
 npm run dev
 ```
 
----
+Vite will provide the local frontend address, normally:
+
+```text
+http://localhost:5173
+```
+
+## API Documentation
+
+All incident endpoints require a valid JWT access token in the Authorization header.
+
+```http
+Authorization: Bearer <JWT_TOKEN>
+```
+
+### Authentication
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| POST | `/api/auth/login` | Authenticate administrator | Public |
+
+### Incident Management
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/incidents` | Retrieve incidents |
+| POST | `/api/incidents` | Create an incident |
+| PUT | `/api/incidents/:id` | Update incident details |
+| PATCH | `/api/incidents/:id/status` | Update incident status |
+| DELETE | `/api/incidents/:id` | Delete an incident |
+| GET | `/api/incidents/stats` | Retrieve dashboard statistics |
+
+### Query Parameters
+
+The incident listing endpoint supports:
+
+| Parameter | Description |
+|---|---|
+| `search` | Search incident titles and descriptions |
+| `status` | Filter by incident status |
+| `severity` | Filter by severity |
+| `service` | Filter by service |
+| `sort` | Sort incidents by creation order |
+
+Example:
+
+```http
+GET /api/incidents?search=redis&status=open&severity=critical&sort=newest
+```
+
+## Testing
+
+The backend uses Jest and Supertest for automated API testing.
+
+Run the test suite:
+
+```bash
+cd backend
+npm test
+```
+
+The current automated test suite covers 16 scenarios, including:
+
+- Health check.
+- Incident creation and validation.
+- Incident retrieval.
+- Search and filtering.
+- Special-character handling in search and service filters.
+- Dashboard statistics.
+- Incident detail updates.
+- Status transitions.
+- Activity log updates.
+- Incident deletion.
+- Invalid ObjectId handling.
+
+Tests use a separate MongoDB database named `incidentflow_test`.
+
+Ensure your test environment has the required MongoDB and JWT environment variables configured. The test suite drops its dedicated test database after execution.
+
+## Security Considerations
+
+IncidentFlow includes several backend security measures:
+
+- JWT-based authentication for protected routes.
+- bcrypt password-hash verification.
+- Login rate limiting.
+- Helmet HTTP security headers.
+- Restricted CORS origins.
+- Request body size restrictions.
+- Input validation and centralized error handling.
+- Production error responses that avoid exposing internal stack traces.
+
+The frontend currently stores the JWT in memory rather than persistent browser storage. This means refreshing the page requires the administrator to log in again.
+
+## Current Limitations & Future Improvements
+
+The current implementation focuses on core incident lifecycle management.
+
+Potential improvements include:
+
+- Multi-user authentication and role-based access control.
+- Pagination for large incident datasets.
+- More comprehensive audit logging.
+- Token refresh and session management.
+- Real-time incident updates using WebSockets.
+- Enhanced monitoring and observability.
+- More extensive frontend component and end-to-end testing.
+
