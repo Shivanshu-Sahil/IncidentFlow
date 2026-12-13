@@ -1,25 +1,22 @@
-
 require("dotenv").config();
 
 const app = require("./app");
 const connectDB = require("./config/db");
 
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 10000;
 
 const startServer = async () => {
     try {
-        // Connect to MongoDB first
         await connectDB();
 
-        // Start HTTP server only after DB connection
-        const server = app.listen(PORT, () => {
+        const server = app.listen(PORT, "0.0.0.0", () => {
             console.log(`Server running on port ${PORT}`);
         });
 
         return server;
 
     } catch (error) {
-        console.error("Server startup failed:", error.message);
+        console.error("Failed to start server:", error.message);
         process.exit(1);
     }
 };
