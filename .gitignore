@@ -17,3 +17,13 @@ logs/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Postman Local View generated sync files
+.postman/
+postman/collections/
+postman/documents/
+postman/environments/
+postman/flows/
+postman/globals/
+postman/mocks/
+postman/specs/
