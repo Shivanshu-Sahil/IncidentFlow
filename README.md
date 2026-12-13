@@ -4,8 +4,7 @@
 
 ### Centralized Service Incident Tracking, Triage & Lifecycle Management
 
-<!-- Hero Screenshot Placeholder: Save your dashboard screenshot to docs/screenshots/dashboard.png and uncomment below -->
-<!-- ![IncidentFlow Dashboard Preview](docs/screenshots/dashboard.png) -->
+![IncidentFlow Dashboard Preview](docs/screenshots/dashboard.png)
 
 <p>
   <img alt="React" src="https://img.shields.io/badge/React-19.3-61DAFB?style=for-the-badge&logo=react&logoColor=black">
@@ -30,8 +29,8 @@ Engineering and DevOps teams often track service outages across scattered chat t
 
 **IncidentFlow** solves this with a lightweight, full-stack MERN incident dashboard designed around clarity and operational auditability:
 - **Structured Triage:** Every incident captures title, description, affected service, owner, severity (`low`, `medium`, `high`, `critical`), and lifecycle status (`open`, `investigating`, `resolved`).
-- **Real-Time Operational Visibility:** A dedicated statistics summary breaks down open, investigating, resolved, and critical incidents at a glance.
-- **Immutable Audit Trail:** Every creation, detail edit, and status transition appends a timestamped entry to the incident's `activityLog` using atomic MongoDB updates.
+- **Live Operational Visibility:** A dedicated statistics summary breaks down open, investigating, resolved, and critical incidents at a glance and refreshes automatically after every incident action.
+- **Append-Only Audit Trail:** Every creation, detail edit, and status transition appends a timestamped entry to the incident's `activityLog` using atomic MongoDB updates.
 
 ---
 
@@ -54,7 +53,7 @@ IncidentFlow is deployed and accessible through the following live endpoints:
 
 ### 🛠️ Incident Management
 - **Full CRUD Lifecycle:** Create, view, edit, and delete incidents through clean modal workflows with confirmation prompts on destructive actions.
-- **Severity & Status Triage:** Classify incidents across four severity levels (`low`, `medium`, `high`, `critical`) and transition statuses inline (`open` → `investigating` → `resolved`).
+- **Severity & Status Triage:** Classify incidents across four severity levels (`low`, `medium`, `high`, `critical`) and update statuses inline across `open`, `investigating`, and `resolved` (including reopening resolved incidents).
 - **Ownership & Service Tagging:** Assign incidents to owners (defaults to `Unassigned`) and tag affected services (defaults to `General`).
 - **Activity Timeline Modal:** Inspect a chronological history of every creation, field edit, and status transition for each incident.
 
@@ -135,7 +134,7 @@ incidentflow/
 │   │   ├── app.js                         # Express app, Helmet, CORS, routes
 │   │   └── server.js                      # DB bootstrap & HTTP listener
 │   ├── tests/
-│   │   └── incidents.api.test.js          # 16 Jest + Supertest integration tests
+│   │   └── incidents.api.test.js          # 21 Jest + Supertest integration tests
 │   ├── .env.example                       # Backend environment template
 │   └── package.json
 │
@@ -145,8 +144,10 @@ incidentflow/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── IncidentForm.jsx           # Create / edit incident modal form
+│   │   │   ├── IncidentTable.jsx          # Incidents list, inline status & actions
 │   │   │   ├── ProtectedRoute.jsx         # Auth guard for private dashboard
-│   │   │   └── StatsBar.jsx               # Operational summary cards
+│   │   │   ├── StatsBar.jsx               # Operational summary cards
+│   │   │   └── TimelineModal.jsx          # Chronological activity log modal
 │   │   ├── context/
 │   │   │   └── AuthContext.jsx            # In-memory auth state & logout hook
 │   │   ├── pages/
@@ -154,7 +155,9 @@ incidentflow/
 │   │   │   └── Login.css
 │   │   ├── services/
 │   │   │   └── api.js                     # Axios instance + auth/401 interceptors
-│   │   ├── App.jsx                        # Dashboard, filters, table, modals
+│   │   ├── utils/
+│   │   │   └── formatters.js              # Shared date & label formatters
+│   │   ├── App.jsx                        # Dashboard state, filters & layout
 │   │   ├── App.css
 │   │   ├── index.css
 │   │   └── main.jsx
@@ -164,6 +167,9 @@ incidentflow/
 │   ├── package.json
 │   ├── vercel.json                        # SPA fallback rewrite for Vercel
 │   └── vite.config.js
+│
+├── docs/
+│   └── screenshots/                       # Application UI screenshots for README
 │
 ├── postman/
 │   ├── IncidentFlow.postman_collection.json
@@ -291,7 +297,7 @@ Authorization: Bearer <JWT_TOKEN>
 | `search` | Case-insensitive literal substring match on `title` and `description` | `search=redis` |
 | `status` | `open`, `investigating`, `resolved` | `status=open` |
 | `severity` | `low`, `medium`, `high`, `critical` | `severity=critical` |
-| `service` | Case-insensitive exact literal match on `service` | `service=Auth-API` |
+| `service` | Case-insensitive literal substring match on `service` | `service=Auth` |
 | `sort` | `newest` (default) or `oldest` | `sort=oldest` |
 
 ### Example Requests & Responses
@@ -435,28 +441,34 @@ npm test
 ### Latest Verified Test Run
 
 ```text
-PASS tests/incidents.api.test.js (9.664 s)
+PASS tests/incidents.api.test.js
   IncidentFlow API Tests
-    √ GET /health should return 200 (34 ms)
-    √ POST /api/incidents should create an incident (320 ms)
-    √ POST /api/incidents should reject missing title (30 ms)
-    √ POST /api/incidents should reject invalid severity (27 ms)
-    √ GET /api/incidents should return incidents (80 ms)
-    √ GET /api/incidents should support search and filters (48 ms)
+    √ GET /health should return 200 (21 ms)
+    √ POST /api/incidents should create an incident (90 ms)
+    √ POST /api/incidents should reject missing title (7 ms)
+    √ POST /api/incidents should reject invalid severity (6 ms)
+    √ GET /api/incidents should return incidents (48 ms)
+    √ GET /api/incidents should support search and filters (41 ms)
     √ GET /api/incidents should safely handle special search characters (41 ms)
-    √ GET /api/incidents should safely handle special characters in service filter (58 ms)
-    √ GET /api/incidents/stats should return accurate counts (377 ms)
-    √ PUT /api/incidents/:id should update incident details (61 ms)
-    √ PUT /api/incidents/:id should reject empty body (8 ms)
-    √ PATCH /api/incidents/:id/status should update status (72 ms)
-    √ PATCH /api/incidents/:id/status should reject invalid status (9 ms)
+    √ GET /api/incidents should safely handle special characters in service filter (39 ms)
+    √ GET /api/incidents/stats should return accurate counts (270 ms)
+    √ PUT /api/incidents/:id should update incident details (52 ms)
+    √ PUT /api/incidents/:id should reject empty body (7 ms)
+    √ PATCH /api/incidents/:id/status should update status (46 ms)
+    √ PATCH /api/incidents/:id/status should reject invalid status (5 ms)
     √ DELETE /api/incidents/:id should delete incident (50 ms)
-    √ DELETE /api/incidents/:id should return 404 for deleted incident (45 ms)
-    √ DELETE /api/incidents/invalid-id should return 400 (6 ms)
+    √ DELETE /api/incidents/:id should return 404 for deleted incident (42 ms)
+    √ DELETE /api/incidents/invalid-id should return 400 (5 ms)
+    √ POST and PUT /api/incidents should normalize blank owner and service to defaults (136 ms)
+  IncidentFlow Auth Tests
+    √ GET /api/incidents without token should return 401 (3 ms)
+    √ GET /api/incidents with token for non-admin email should return 401 (4 ms)
+    √ POST /api/auth/login should reject invalid password with 401 (6 ms)
+    √ POST /api/auth/login should return token for valid credentials (44 ms)
 
 Test Suites: 1 passed, 1 total
-Tests:       16 passed, 16 total
-Time:        10.676 s
+Tests:       21 passed, 21 total
+Time:        3.487 s
 ```
 
 ### Frontend Quality Checks
@@ -485,14 +497,13 @@ An import-ready **Postman Collection v2.1** and environment template live in [`p
 
 ## 📸 Application Screenshots
 
-> **Screenshots coming right after final UI polish** — save PNG captures inside `docs/screenshots/` and uncomment the image tags below.
-
 | View | Preview |
 |---|---|
-| **Admin Login** | `<!-- ![Login Page](docs/screenshots/login.png) -->` *(placeholder: `docs/screenshots/login.png`)* |
-| **Incident Dashboard & Stats** | `<!-- ![Incident Dashboard](docs/screenshots/dashboard.png) -->` *(placeholder: `docs/screenshots/dashboard.png`)* |
-| **Create / Edit Incident Modal** | `<!-- ![Create Incident Modal](docs/screenshots/create-incident.png) -->` *(placeholder: `docs/screenshots/create-incident.png`)* |
-| **Activity Timeline Modal** | `<!-- ![Activity Timeline](docs/screenshots/activity-timeline.png) -->` *(placeholder: `docs/screenshots/activity-timeline.png`)* |
+| **Admin Login** | ![Login Page](docs/screenshots/login.png) |
+| **Incident Dashboard & Stats** | ![Incident Dashboard](docs/screenshots/dashboard.png) |
+| **Incidents Table & Filters** | ![Incidents Table and Filters](docs/screenshots/incidents-table.png) |
+| **Create / Edit Incident Modal** | ![Create Incident Modal](docs/screenshots/create-incident.png) |
+| **Activity Timeline Modal** | ![Activity Timeline](docs/screenshots/activity-timeline.png) |
 
 ---
 
@@ -532,7 +543,7 @@ An import-ready **Postman Collection v2.1** and environment template live in [`p
 
 | Verification Activity | Result |
 |---|---|
-| Backend Jest + Supertest Suite (`incidentflow_test` DB) | **16 / 16 passed** |
+| Backend Jest + Supertest Suite (`incidentflow_test` DB) | **21 / 21 passed** |
 | Postman Collection Runner (Local Backend) | **10 / 10 passed** |
 | Frontend ESLint (`npm run lint`) | **0 errors, 0 warnings** |
 | Frontend Production Build (`npm run build`) | **Succeeded (`1.08 s`)** |
@@ -546,7 +557,7 @@ An import-ready **Postman Collection v2.1** and environment template live in [`p
 - **Single-Admin Model:** Authentication supports a single administrator account defined via environment variables (`ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH`) rather than multi-user registration.
 - **In-Memory Session Persistence:** Because the JWT is intentionally kept in JavaScript memory (`AuthContext`), refreshing the browser tab clears the session and requires logging in again.
 - **Unpaginated Listing:** `GET /api/incidents` returns all matching incidents in one response, which works well for small-to-medium workloads but would need cursor/page pagination at larger scale.
-- **Frontend Test Coverage:** Automated integration tests cover the backend API thoroughly (16 tests), while frontend behavior was verified via ESLint, Vite build, and manual end-to-end testing in the browser.
+- **Frontend Test Coverage:** Automated integration tests cover the backend API thoroughly (21 tests), while frontend behavior was verified via ESLint, Vite build, and manual end-to-end testing in the browser.
 
 ### Planned Improvements
 - Multi-user accounts with role-based access control (Admin / Responder / Viewer).
