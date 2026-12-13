@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useAuth } from "./context/AuthContext";
+import ProtectedRoute from "./components/ProtectedRoute";
+import Login from "./pages/Login";
+import { useCallback, useEffect, useRef, useState } from "react";
 import StatsBar from "./components/StatsBar";
 import IncidentForm from "./components/IncidentForm";
 import {
@@ -27,7 +31,8 @@ function formatDate(value) {
   });
 }
 
-function App() {
+function  Dashboard() {
+  const { user, logout } = useAuth();
   const [incidents, setIncidents] = useState([]);
   const [stats, setStats] = useState(initialStats);
   const [filters, setFilters] = useState({
@@ -42,35 +47,54 @@ function App() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingIncident, setEditingIncident] = useState(null);
   const [selectedIncident, setSelectedIncident] = useState(null);
+  const requestSequence = useRef(0);
 
   const loadDashboard = useCallback(async () => {
+    // Assign a unique ID to every dashboard request.
+    const requestId = ++requestSequence.current;
+
     setLoading(true);
     setPageError("");
 
     try {
-      const params = {
-        search: filters.search || undefined,
-        status: filters.status || undefined,
-        severity: filters.severity || undefined,
-        sort: filters.sort || undefined,
-      };
+        const params = {
+            search: filters.search || undefined,
+            status: filters.status || undefined,
+            severity: filters.severity || undefined,
+            sort: filters.sort || undefined,
+        };
 
-      const [incidentData, statsData] = await Promise.all([
-        getIncidents(params),
-        getIncidentStats(),
-      ]);
+        const [incidentData, statsData] = await Promise.all([
+            getIncidents(params),
+            getIncidentStats(),
+        ]);
 
-      setIncidents(incidentData.incidents || []);
-      setStats(statsData || initialStats);
+        // Ignore responses from older requests.
+        if (requestId !== requestSequence.current) {
+            return;
+        }
+
+        setIncidents(incidentData.incidents || []);
+        setStats(statsData || initialStats);
+
     } catch (error) {
-      setPageError(
-        error.response?.data?.message ||
-          "Could not load incidents. Check that the backend is running."
-      );
+
+        // Only display errors from the latest request.
+        if (requestId === requestSequence.current) {
+            setPageError(
+                error.response?.data?.message ||
+                "Could not load incidents. Check that the backend is running."
+            );
+        }
+
     } finally {
-      setLoading(false);
+
+        // Only the latest request can control the loading state.
+        if (requestId === requestSequence.current) {
+            setLoading(false);
+        }
     }
-  }, [filters]);
+}, [filters]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -79,6 +103,13 @@ function App() {
 
     return () => clearTimeout(timer);
   }, [loadDashboard, filters.search]);
+
+  // Invalidate pending requests when the component unmounts.
+  useEffect(() => {
+    return () => {
+        requestSequence.current++;
+    };
+  }, []);
 
   const handleFilterChange = (event) => {
     const { name, value } = event.target;
@@ -161,13 +192,24 @@ function App() {
           <span>Incident<span className="brand-light">Flow</span></span>
         </a>
 
-        <div className="topbar-right">
-          <span className="system-status"><span /> System workspace</span>
-          <button className="button button-primary" onClick={openCreateForm}>
-            <span aria-hidden="true">＋</span> New Incident
-          </button>
-        </div>
-      </header>
+    <div className="topbar-right">
+      <span className="system-status"> 
+        <span /> System workspace
+      </span>
+
+    <span className="user-email">
+        {user?.email}
+    </span>
+
+    <button className="button button-secondary" onClick={logout}>
+        Logout
+    </button>
+
+    <button className="button button-primary" onClick={openCreateForm} >
+        <span aria-hidden="true">＋</span> New Incident
+    </button>
+    </div>
+    </header>
 
       <main className="main-content">
         <section className="page-heading">
@@ -354,6 +396,27 @@ function capitalize(value = "") {
 
 function statusLabel(value = "") {
   return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function App() {
+    return (
+        <BrowserRouter>
+            <Routes>
+                <Route path="/login" element={<Login />} />
+
+                <Route
+                    path="/"
+                    element={
+                        <ProtectedRoute>
+                            <Dashboard />
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+        </BrowserRouter>
+    );
 }
 
 export default App;
