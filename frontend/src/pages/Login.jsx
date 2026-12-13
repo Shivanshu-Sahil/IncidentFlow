@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "./Login.css";
 
@@ -14,7 +14,7 @@ function Login() {
 
     // Already logged in? Go directly to dashboard.
     if (isAuthenticated) {
-        navigate("/", { replace: true });
+        return <Navigate to="/" replace />;
     }
 
     const handleSubmit = async (event) => {

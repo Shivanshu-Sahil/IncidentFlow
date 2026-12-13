@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const emptyForm = {
   title: "",
@@ -8,25 +8,23 @@ const emptyForm = {
   service: "",
 };
 
+function getInitialFormState(editingIncident) {
+  if (!editingIncident) {
+    return emptyForm;
+  }
+
+  return {
+    title: editingIncident.title || "",
+    description: editingIncident.description || "",
+    severity: editingIncident.severity || "medium",
+    owner: editingIncident.owner || "",
+    service: editingIncident.service || "",
+  };
+}
+
 function IncidentForm({ editingIncident, onSubmit, onCancel, saving }) {
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(() => getInitialFormState(editingIncident));
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (editingIncident) {
-      setForm({
-        title: editingIncident.title || "",
-        description: editingIncident.description || "",
-        severity: editingIncident.severity || "medium",
-        owner: editingIncident.owner || "",
-        service: editingIncident.service || "",
-      });
-    } else {
-      setForm(emptyForm);
-    }
-
-    setError("");
-  }, [editingIncident]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;

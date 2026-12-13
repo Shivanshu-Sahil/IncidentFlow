@@ -31,7 +31,7 @@ function formatDate(value) {
   });
 }
 
-function  Dashboard() {
+function Dashboard() {
   const { user, logout } = useAuth();
   const [incidents, setIncidents] = useState([]);
   const [stats, setStats] = useState(initialStats);
@@ -106,8 +106,9 @@ function  Dashboard() {
 
   // Invalidate pending requests when the component unmounts.
   useEffect(() => {
+    const sequence = requestSequence;
     return () => {
-        requestSequence.current++;
+        sequence.current++;
     };
   }, []);
 
@@ -342,6 +343,7 @@ function  Dashboard() {
               <button className="icon-button" onClick={closeForm} aria-label="Close">×</button>
             </div>
             <IncidentForm
+              key={editingIncident?._id || "new"}
               editingIncident={editingIncident}
               onSubmit={handleFormSubmit}
               onCancel={closeForm}
