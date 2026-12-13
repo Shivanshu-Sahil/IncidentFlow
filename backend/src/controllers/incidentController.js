@@ -2,7 +2,7 @@ const Incident = require("../models/Incident");
 
 // @desc    Create a new incident
 // @route   POST /api/incidents
-// @access  Public
+// @access  Private (JWT)
 const createIncident = async (req, res, next) => {
     try {
         const { title, description, severity, owner, service } = req.body || {};
@@ -30,7 +30,7 @@ const createIncident = async (req, res, next) => {
 
 // @desc    Get all incidents with search, filters and sorting
 // @route   GET /api/incidents
-// @access  Public
+// @access  Private (JWT)
 const getIncidents = async (req, res, next) => {
     try {
         const {
@@ -131,7 +131,7 @@ const getIncidents = async (req, res, next) => {
 
 // @desc    Get incident dashboard statistics
 // @route   GET /api/incidents/stats
-// @access  Public
+// @access  Private (JWT)
 const getIncidentStats = async (req, res, next) => {
     try {
         const [
@@ -177,7 +177,7 @@ const getIncidentStats = async (req, res, next) => {
 
 // @desc    Update incident details
 // @route   PUT /api/incidents/:id
-// @access  Public
+// @access  Private (JWT)
 const updateIncident = async (req, res, next) => {
     try {
         const { title, description, severity, owner, service } = req.body || {};
@@ -235,7 +235,7 @@ const updateIncident = async (req, res, next) => {
 
 // @desc    Update incident status
 // @route   PATCH /api/incidents/:id/status
-// @access  Public
+// @access  Private (JWT)
 const updateIncidentStatus = async (req, res, next) => {
     try {
         const { status } = req.body || {};
@@ -281,7 +281,7 @@ const updateIncidentStatus = async (req, res, next) => {
 
 // @desc    Delete an incident
 // @route   DELETE /api/incidents/:id
-// @access  Public
+// @access  Private (JWT)
 const deleteIncident = async (req, res, next) => {
     try {
         const incident = await Incident.findByIdAndDelete(req.params.id);
