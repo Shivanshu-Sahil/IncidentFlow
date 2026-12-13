@@ -18,11 +18,13 @@ const errorHandler = (err, req, res, next) => {
     // Mongoose validation error
     if (err.name === "ValidationError") {
         statusCode = 400;
+        message = "Incident validation failed. Please check the submitted fields.";
     }
 
     // Mongoose invalid ObjectId error
     if (err.name === "CastError") {
         statusCode = 400;
+        message = "Invalid resource ID.";
     }
 
     // CORS rejection
@@ -43,14 +45,7 @@ const errorHandler = (err, req, res, next) => {
         message = "Internal Server Error";
     }
 
-    const response = { message };
-
-    // Stack traces are development-only.
-    if (!isProduction && process.env.NODE_ENV === "development") {
-        response.stack = err.stack;
-    }
-
-    res.status(statusCode).json(response);
+    res.status(statusCode).json({ message });
 };
 
 module.exports = errorHandler;
